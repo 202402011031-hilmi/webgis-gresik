@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peta Fasilitas Kesehatan Gresik</title>
+  <meta name="description" content="Web GIS fasilitas kesehatan (rumah sakit, klinik, puskesmas) di wilayah Gresik." />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- CSS aplikasi -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app">
+
+    <!-- PANEL INFORMASI -->
+    <aside class="panel" id="panel" aria-label="Panel informasi">
+      <button class="panel-handle" id="panelHandle" aria-label="Buka atau tutup panel" aria-expanded="true">
+        <span></span>
+      </button>
+
+      <header class="panel-head">
+        <h1>Fasilitas Kesehatan Gresik</h1>
+        <p>Rumah sakit, klinik, dan puskesmas di Kabupaten Gresik.</p>
+      </header>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-tab="lokasi" aria-selected="true">Lokasi</button>
+        <button class="tab" role="tab" data-tab="bentuk" aria-selected="false">Garis dan Area</button>
+      </div>
+
+      <!-- ===== TAB LOKASI ===== -->
+      <section id="tab-lokasi">
+        <div class="search">
+          <input type="search" id="searchInput" placeholder="Cari nama atau alamat" aria-label="Cari fasilitas" />
+        </div>
+
+        <div class="filters" id="filters" role="group" aria-label="Filter kategori">
+          <button class="chip active" data-cat="all">Semua <b id="count-all">0</b></button>
+          <button class="chip" data-cat="Rumah Sakit"><i class="dot rs"></i>Rumah Sakit <b id="count-rs">0</b></button>
+          <button class="chip" data-cat="Klinik"><i class="dot klinik"></i>Klinik <b id="count-klinik">0</b></button>
+          <button class="chip" data-cat="Puskesmas"><i class="dot pkm"></i>Puskesmas <b id="count-pkm">0</b></button>
+        </div>
+
+        <section class="detail" id="detail" hidden>
+          <div class="detail-top">
+            <span class="badge" id="detailBadge"></span>
+            <button class="detail-close" id="detailClose" aria-label="Tutup detail">&times;</button>
+          </div>
+          <h2 id="detailName"></h2>
+          <dl>
+            <dt>Alamat</dt><dd id="detailAddress"></dd>
+            <dt>Deskripsi</dt><dd id="detailDesc"></dd>
+            <dt>Jam layanan</dt><dd id="detailHours"></dd>
+            <dt>Koordinat</dt><dd id="detailCoord"></dd>
+          </dl>
+          <a class="btn" id="detailRoute" target="_blank" rel="noopener">Buka rute di OpenStreetMap</a>
+        </section>
+
+        <ul class="list" id="list" aria-label="Daftar fasilitas"></ul>
+        <p class="empty" id="empty" hidden>Tidak ada fasilitas yang cocok. Coba kata kunci lain atau pilih kategori Semua.</p>
+      </section>
+
+      <!-- ===== TAB GARIS DAN AREA ===== -->
+      <section id="tab-bentuk" hidden>
+        <div class="shape-actions">
+          <button type="button" class="btn-sm primary" id="btnDrawLine">Gambar garis di peta</button>
+          <button type="button" class="btn-sm primary" id="btnDrawPoly">Gambar area di peta</button>
+          <button type="button" class="btn-sm" id="btnManual">Input koordinat manual</button>
+        </div>
+
+        <!-- Form tambah / ubah data -->
+        <form class="shape-form" id="shapeForm" hidden novalidate>
+          <h2 id="formTitle">Tambah bentuk</h2>
+
+          <label>Jenis
+            <select id="fType">
+              <option value="line">Garis (polyline)</option>
+              <option value="polygon">Area (polygon)</option>
+            </select>
+          </label>
+          <label>Nama
+            <input type="text" id="fName" maxlength="60" placeholder="Contoh: Jalur ambulans Gresik" required />
+          </label>
+          <label>Deskripsi
+            <textarea id="fDesc" rows="2" maxlength="200" placeholder="Keterangan singkat"></textarea>
+          </label>
+          <label>Warna
+            <input type="color" id="fColor" value="#e08a00" />
+          </label>
+          <label>Koordinat
+            <textarea id="fCoords" rows="6" spellcheck="false" placeholder="-7.1559, 112.6339&#10;-7.1575, 112.6385&#10;-7.1600, 112.6430"></textarea>
+          </label>
+          <p class="hint">Satu titik per baris, format <code>latitude, longitude</code>. Garis minimal 2 titik, area minimal 3 titik.</p>
+          <p class="form-error" id="fError" role="alert" hidden></p>
+
+          <div class="form-btns">
+            <button type="submit" class="btn-sm primary">Simpan</button>
+            <button type="button" class="btn-sm" id="fCancel">Batal</button>
+          </div>
+        </form>
+
+        <ul class="list shapes" id="shapeList" aria-label="Daftar garis dan area"></ul>
+        <p class="empty" id="shapeEmpty" hidden>Belum ada garis atau area. Pilih salah satu tombol di atas untuk menambahkannya.</p>
+
+        <div class="shape-tools">
+          <button type="button" class="btn-sm" id="btnExport">Ekspor GeoJSON</button>
+          <button type="button" class="btn-sm" id="btnResetShapes">Kembalikan data bawaan</button>
+        </div>
+      </section>
+
+      <footer class="panel-foot">
+        <p>Data contoh untuk keperluan belajar. Koordinat bersifat perkiraan; periksa kembali sebelum dipakai untuk keperluan nyata. Garis dan area yang Anda ubah tersimpan di browser ini.</p>
+      </footer>
+    </aside>
+
+    <!-- PETA -->
+    <main class="map-wrap">
+      <div id="map" role="application" aria-label="Peta interaktif"></div>
+
+      <div class="layer-box" aria-label="Lapisan peta">
+        <label><input type="checkbox" id="toggleLine" checked /> <span class="swatch line"></span>Semua garis</label>
+        <label><input type="checkbox" id="togglePoly" checked /> <span class="swatch poly"></span>Semua area</label>
+      </div>
+
+      <button class="fab" id="btnReset" title="Tampilkan semua lokasi" aria-label="Tampilkan semua lokasi">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+
+      <!-- Bar mode gambar / edit titik -->
+      <div class="mode-bar" id="modeBar" hidden role="status">
+        <span id="modeText"></span>
+        <div class="mode-btns">
+          <button type="button" id="modeUndo">Urungkan</button>
+          <button type="button" id="modeDone" class="primary">Selesai</button>
+          <button type="button" id="modeCancel">Batal</button>
+        </div>
+      </div>
+
+      <div class="toast" id="toast" hidden role="status"></div>
+    </main>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- JS aplikasi -->
+  <script src="js/script.js"></script>
+</body>
+</html>
